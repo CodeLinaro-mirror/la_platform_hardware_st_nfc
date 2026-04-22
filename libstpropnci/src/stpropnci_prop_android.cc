@@ -1338,11 +1338,11 @@ static bool stpropnci_build_set_custom_polling_cmd(uint8_t *buf,
     UINT8_TO_STREAM(pp, 0x20);  // position 1, no response, type A std
 
     motiflen = *in++ - 1;  // size of the annotation from JNI
-    if (motiflen >= 14) {
+    if (motiflen >= 15) {
       LOG_D(
           "NCI_ANDROID_SET_TECH_A_POLLING_LOOP_ANNOTATION truncated "
           "to fit the CRC");
-      motiflen = 13;
+      motiflen = 14;
     }
     UINT8_TO_STREAM(
         pp,
