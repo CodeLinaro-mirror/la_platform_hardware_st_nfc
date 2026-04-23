@@ -360,6 +360,24 @@ bool stpropnci_process_prop_st(bool inform_only, bool dir_from_upper,
                   stpropnci_prop_st_cb_get_custom_polling_rsp);
               break;
 
+
+            case ST_PROP_DISCARD_FW_LOGS:
+              stpropnci_state.discard_fw_logs =
+                  ((payload[4] & 0xFF) == 0x01 ? true : false);
+
+              NCI_MSG_BLD_HDR0(pp, NCI_MT_RSP, NCI_GID_PROP);
+              NCI_MSG_BLD_HDR1(pp, ST_PROP_NCI_OID);
+              paylen = pp++;
+              UINT8_TO_STREAM(pp, ST_PROP_DISCARD_FW_LOGS);
+              UINT8_TO_STREAM(pp, NCI_STATUS_OK);
+              *paylen = pp - (paylen + 1);
+              *buflen = pp - buf;
+              // send it back
+              handled =
+                  stpropnci_pump_post(MSG_DIR_TO_STACK, stpropnci_state.tmpbuff,
+                                      *stpropnci_state.tmpbufflen, nullptr);
+              break;
+
             default:
               LOG_I("ST OID(1) suboid %02hhx not supported", payload[3]);
               stpropnci_build_prop_status_rsp(
@@ -508,10 +526,11 @@ bool stpropnci_process_prop_st(bool inform_only, bool dir_from_upper,
             case ST_NCI_PROP_LOG:
               // Parse FW NTF
               parse_fw_ntf(payload, payloadlen);
-
-              // We have no further processing at the moment.
-              // we may add more workarounds here later.
-              handled = true;
+              if (stpropnci_state.discard_fw_logs) {
+                handled = true;
+              } else {
+                handled = false;
+              }
               break;
 
             default:
