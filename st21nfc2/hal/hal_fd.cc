@@ -983,15 +983,23 @@ void ApplyCustomParamHandler(HALHANDLE mHalHandle, uint16_t data_len,
             memset(nciPropSetConfig_CustomField, 0x0,
                    sizeof(nciPropSetConfig_CustomField));
             memcpy(nciPropSetConfig_CustomField, nciSetPropConfig, 9);
-            nciPropSetConfig_CustomField[8] = p_data[6];
-            nciPropSetConfig_CustomField[2] = p_data[6] + 6;
-            memcpy(nciPropSetConfig_CustomField + 9, p_data + 7, p_data[6]);
-            nciPropSetConfig_CustomField[13] = mFWInfo->chipUwbVersion >> 8;
-            nciPropSetConfig_CustomField[14] = mFWInfo->chipUwbVersion;
+            if (data_len < 7 || data_len < 7 + p_data[6]) {
+              STLOG_HAL_E("%s - data_len: %d", __func__, data_len);
+            } else {
+              nciPropSetConfig_CustomField[8] = p_data[6];
+              nciPropSetConfig_CustomField[2] = p_data[6] + 6;
+              if (p_data[6] > sizeof(nciPropSetConfig_CustomField) - 9) {
+                STLOG_HAL_E("%s - p_data[6]: %d", __func__, p_data[6]);
+              } else {
+                memcpy(nciPropSetConfig_CustomField + 9, p_data + 7, p_data[6]);
+                nciPropSetConfig_CustomField[13] = mFWInfo->chipUwbVersion >> 8;
+                nciPropSetConfig_CustomField[14] = mFWInfo->chipUwbVersion;
 
-            if (!HalSendDownstream(mHalHandle, nciPropSetConfig_CustomField,
-                                   nciPropSetConfig_CustomField[2] + 3)) {
-              STLOG_HAL_E("%s - SendDownstream failed", __func__);
+                if (!HalSendDownstream(mHalHandle, nciPropSetConfig_CustomField,
+                                       nciPropSetConfig_CustomField[2] + 3)) {
+                  STLOG_HAL_E("%s - SendDownstream failed", __func__);
+                }
+              }
             }
 
             mCustomParamDone = true;
@@ -1085,17 +1093,24 @@ void ApplyUwbParamHandler(HALHANDLE mHalHandle, uint16_t data_len,
           memset(nciPropSetConfig_CustomField, 0x0,
                  sizeof(nciPropSetConfig_CustomField));
           memcpy(nciPropSetConfig_CustomField, nciSetPropConfig, 9);
-          nciPropSetConfig_CustomField[8] = p_data[6];
-          nciPropSetConfig_CustomField[2] = p_data[6] + 6;
-          memcpy(nciPropSetConfig_CustomField + 9, p_data + 7, p_data[6]);
-          nciPropSetConfig_CustomField[13] = mFWInfo->fileUwbVersion >> 8;
-          nciPropSetConfig_CustomField[14] = mFWInfo->fileUwbVersion;
+          if (data_len < 7 || data_len < 7 + p_data[6]) {
+            STLOG_HAL_E("%s - data_len: %d", __func__, data_len);
+          } else {
+            nciPropSetConfig_CustomField[8] = p_data[6];
+            nciPropSetConfig_CustomField[2] = p_data[6] + 6;
+            if (p_data[6] > sizeof(nciPropSetConfig_CustomField) - 9) {
+              STLOG_HAL_E("%s - p_data[6]: %d", __func__, p_data[6]);
+            } else {
+              memcpy(nciPropSetConfig_CustomField + 9, p_data + 7, p_data[6]);
+              nciPropSetConfig_CustomField[13] = mFWInfo->fileUwbVersion >> 8;
+              nciPropSetConfig_CustomField[14] = mFWInfo->fileUwbVersion;
 
-          if (!HalSendDownstream(mHalHandle, nciPropSetConfig_CustomField,
-                                 nciPropSetConfig_CustomField[2] + 3)) {
-            STLOG_HAL_E("%s - SendDownstream failed", __func__);
+              if (!HalSendDownstream(mHalHandle, nciPropSetConfig_CustomField,
+                                      nciPropSetConfig_CustomField[2] + 3)) {
+                STLOG_HAL_E("%s - SendDownstream failed", __func__);
+              }
+            }
           }
-
         } else {
           I2cResetPulse();
         }
