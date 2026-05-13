@@ -1,2 +1,3 @@
 # Bug component: 48448
-include platform/packages/modules/Nfc:/OWNERS
+# OWNERS-FIX-ORIGINAL: include platform/packages/modules/Nfc:/OWNERS
+include pixel/android/platform/packages/modules/Nfc:/OWNERS
