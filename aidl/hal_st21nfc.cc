@@ -743,14 +743,14 @@ uint16_t iso14443_crc(const uint8_t* data, size_t szLen, int type) {
   } else {
     tempCrc = (unsigned short)CRC_PRESET_B;
   }
-  do {
+  while (szLen--) {
     uint8_t bt;
     bt = *data++;
     bt = (bt ^ (uint8_t)(tempCrc & 0x00FF));
     bt = (bt ^ (bt << 4));
     tempCrc = (tempCrc >> 8) ^ ((uint32_t)bt << 8) ^ ((uint32_t)bt << 3) ^
               ((uint32_t)bt >> 4);
-  } while (--szLen);
+  }
 
   return tempCrc;
 }
