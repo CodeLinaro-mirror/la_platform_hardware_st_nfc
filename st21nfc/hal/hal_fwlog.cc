@@ -90,6 +90,11 @@ uint8_t handlePollingLoopData(uint8_t format, uint8_t* tlvBuffer,
         return 0;
       }
 
+      if (tlvBuffer[5] != 0) {
+        STLOG_HAL_D("%s - Detected error frame", __func__);
+        return 0;  // if the frame is erroneous, discard it.
+      }
+
       value_len = tlv_size - 3;
       *NewTlv = (uint8_t*)malloc(tlv_size * sizeof(uint8_t));
       uint8_t gain;
@@ -126,14 +131,15 @@ uint8_t handlePollingLoopData(uint8_t format, uint8_t* tlvBuffer,
           type = TYPE_UNKNOWN;
           break;
       }
-      if ((tlvBuffer[5] != 0) ||
-          ((type == TYPE_A) &&
+      if (((type == TYPE_A) &&
            (tlvBuffer[8] != 0x26 && tlvBuffer[8] != 0x52)) ||
           ((type == TYPE_B) && (tlvBuffer[8] != 0x05) &&
            (length_value == 0x3))) {
-        // if error flag is set, consider the frame as unknown.
+        // if it is a TypeA that is not a WUPA or a TypeB that is not a WUPB,
+        // consider the frame as unknown.
         type = TYPE_UNKNOWN;
       }
+
       (*NewTlv)[0] = type;
       (*NewTlv)[1] = flag;
       (*NewTlv)[2] = value_len;
@@ -166,6 +172,7 @@ int notifyPollingLoopFrames(uint8_t* p_data, uint16_t data_len,
   uint8_t NCI_ANDROID_PASSIVE_OBSERVER_HEADER[4] = {0x6f, 0xc, 0x01, 0x3};
 
   for (int current_tlv_pos = 6;
+       current_tlv_pos + 1 < data_len &&
        current_tlv_pos + p_data[current_tlv_pos + 1] + 2 <= data_len;
        current_tlv_pos += current_tlv_length) {
     current_tlv_length = p_data[current_tlv_pos + 1] + 2;

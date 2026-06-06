@@ -208,7 +208,7 @@ static void* I2cWorkerThread(void* arg) {
 
       switch (cmd) {
         case 'X':
-          STLOG_HAL_D("received close command\n");
+          ALOGD("received close command\n");
           closeThread = true;
           break;
 
@@ -224,11 +224,15 @@ static void* I2cWorkerThread(void* arg) {
             STLOG_HAL_E(
                 "! received bigger data than expected!! Data not transmitted "
                 "to NFCC \n");
-            size_t bytes_read = 1;
+            ssize_t bytes_read = 1;
             // Read all the data to empty but do not use it as not expected
             while ((bytes_read > 0) && (length > 0)) {
               bytes_read = read(cmdPipe[0], buffer, MAX_BUFFER_SIZE);
-              length = length - bytes_read;
+              if (bytes_read > 0) {
+                length = length - bytes_read;
+              } else {
+                break;
+              }
             }
           }
         } break;
@@ -264,7 +268,7 @@ static void* I2cWorkerThread(void* arg) {
   }
 
   HalDestroy(hHAL);
-  STLOG_HAL_D("thread exit\n");
+  ALOGD("thread exit\n");
   return 0;
 }
 
@@ -290,6 +294,7 @@ bool I2cOpenLayer(void* dev, HAL_CALLBACK callb, HALHANDLE* pHandle) {
   char nfc_dev_node[64];
   char nfc_reset_req_node[128];
 
+  ALOGD("%s: enter\n", __func__);
   /*Read device node path*/
   if (!GetStrValue(NAME_ST_NFC_DEV_NODE, (char*)nfc_dev_node,
                    sizeof(nfc_dev_node))) {
@@ -346,6 +351,7 @@ bool I2cOpenLayer(void* dev, HAL_CALLBACK callb, HALHANDLE* pHandle) {
 
   (void)pthread_mutex_unlock(&i2ctransport_mtx);
 
+  ALOGD("%s: return\n", __func__);
   return (pthread_create(&threadHandle, NULL, I2cWorkerThread, *pHandle) == 0);
 }
 
@@ -366,16 +372,18 @@ void I2cCloseLayer() {
 
   I2cWriteCmd(&cmd, sizeof(cmd));
   /* wait for terminate */
+  ALOGD("%s: wait for terminate\n", __func__);
   ret = pthread_join(threadHandle, (void**)NULL);
   if (ret != 0) {
     ALOGE("%s: failed to wait for thread (%d)", __func__, ret);
   }
   threadHandle = (pthread_t)NULL;
   (void)pthread_mutex_unlock(&i2ctransport_mtx);
+  ALOGD("%s: exit\n", __func__);
 }
 
 /**
- * Terminates the I2C layer.
+ * Resets the I2C layer.
  */
 void I2cResetPulse() {
   ALOGD("%s: enter\n", __func__);
@@ -384,7 +392,12 @@ void I2cResetPulse() {
 
   i2cResetPulse(fidI2c);
   (void)pthread_mutex_unlock(&i2ctransport_mtx);
+  ALOGD("%s: exit\n", __func__);
 }
+
+/**
+ * Recoveries the I2C layer.
+ */
 void I2cRecovery() {
   ALOGD("%s: enter\n", __func__);
 
@@ -393,6 +406,7 @@ void I2cRecovery() {
   SetToRecoveryMode(fidI2c);
   recovery_mode = false;
   (void)pthread_mutex_unlock(&i2ctransport_mtx);
+  ALOGD("%s: exit\n", __func__);
 }
 /**************************************************************************************************
  *
