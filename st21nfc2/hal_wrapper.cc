@@ -25,6 +25,7 @@
 #include <string.h>
 #include <sys/ioctl.h>
 #include <unistd.h>
+#include <time.h>
 
 #include "android_logmsg.h"
 #include "hal_event_logger.h"
@@ -109,12 +110,33 @@ static inline void callHalWrapperDataCallback(uint16_t data_len,
   mHalWrapperDataCallback(data_len, p_data);  // send to the stack
 }
 
-void wait_ready() {
-  pthread_mutex_lock(&mutex);
-  while (!ready_flag) {
-    pthread_cond_wait(&ready_cond, &mutex);
+int wait_ready_timeout(unsigned int timeout_ms) {
+  struct timespec ts;
+  clock_gettime(CLOCK_REALTIME, &ts);
+  STLOG_HAL_D("wait_ready_timeout: start time %ld.%09ld, timeout %d ms", ts.tv_sec, ts.tv_nsec, timeout_ms);
+  ts.tv_sec += timeout_ms / 1000;
+  ts.tv_nsec += (timeout_ms % 1000) * 1000000;
+  if (ts.tv_nsec >= 1000000000) {
+    ts.tv_sec += 1;
+    ts.tv_nsec -= 1000000000;
   }
+  STLOG_HAL_D("wait_ready_timeout: target time %ld.%09ld", ts.tv_sec, ts.tv_nsec);
+
+  pthread_mutex_lock(&mutex);
+  int rc = 0;
+  while (!ready_flag && rc == 0) {
+    rc = pthread_cond_timedwait(&ready_cond, &mutex, &ts);
+  }
+  STLOG_HAL_D("wait_ready_timeout: exited loop, rc = %d, ready_flag = %d", rc, ready_flag);
   pthread_mutex_unlock(&mutex);
+  return rc;
+}
+
+void wait_ready() {
+  int rc = wait_ready_timeout(5000); // 5 seconds default timeout
+  if (rc == ETIMEDOUT) {
+    STLOG_HAL_E("Timeout waiting for ready flag (default 5s)!");
+  }
 }
 
 void set_ready(bool ready) {
@@ -207,7 +229,19 @@ bool hal_wrapper_open(st21nfc_dev_t* dev, nfc_stack_callback_t* p_cback,
   HalEventLogger::getInstance().store_timer_activity("open", 10000);
   HalEventLogger::getInstance().store_log();
   HalSendDownstreamTimer(mHalHandle, 10000);
-  wait_ready();
+  int rc = wait_ready_timeout(2000); // 2 seconds timeout
+  STLOG_HAL_D("hal_wrapper_open: first wait_ready_timeout returned %d", rc);
+  if (rc == ETIMEDOUT) {
+    ALOGW("Timeout waiting for ready flag, attempting recovery...");
+    I2cRecovery();
+    rc = wait_ready_timeout(1000); // 1 second timeout after recovery
+    STLOG_HAL_D("hal_wrapper_open: second wait_ready_timeout returned %d", rc);
+    if (rc == ETIMEDOUT) {
+      ALOGE("Timeout again after recovery. Open failed.");
+      I2cCloseLayer();
+      return -1;
+    }
+  }
 
   return 1;
 }
