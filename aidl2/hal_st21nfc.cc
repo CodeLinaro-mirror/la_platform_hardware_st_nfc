@@ -353,6 +353,10 @@ int StNfc_hal_core_initialized() {
   STLOG_HAL_D("HAL st21nfc: %s", __func__);
 
   (void)pthread_mutex_lock(&hal_mtx);
+  if (hal_is_closed) {
+    (void)pthread_mutex_unlock(&hal_mtx);
+    return 0;
+  }
   hal_wrapper_send_config();
   (void)pthread_mutex_unlock(&hal_mtx);
 
@@ -378,6 +382,7 @@ int StNfc_hal_close(int nfc_mode_value) {
   }
   int close_status = hal_wrapper_close(1, nfc_mode_value);
   hal_is_closed = 1;
+  dev.hHAL = nullptr;
   (void)pthread_mutex_unlock(&hal_mtx);
 
   deInitializeHalLog();
