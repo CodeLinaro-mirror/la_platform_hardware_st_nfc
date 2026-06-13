@@ -165,18 +165,19 @@ int hal_wrapper_close(int call_cb, int nfc_mode) {
   HalEventLogger::getInstance().store_timer_activity("close", 100);
   HalEventLogger::getInstance().store_log();
   // Send PROP_NFC_MODE_SET_CMD
-  if (!HalSendDownstreamTimer(mHalHandle, propNfcModeSetCmdQb,
-                              sizeof(propNfcModeSetCmdQb), 100)) {
+  bool send_ok = HalSendDownstreamTimer(mHalHandle, propNfcModeSetCmdQb,
+                              sizeof(propNfcModeSetCmdQb), 100);
+  if (!send_ok) {
     STLOG_HAL_E("NFC-NCI HAL: %s  HalSendDownstreamTimer failed", __func__);
-    return -1;
   }
   // Let the CLF receive and process this
   usleep(50000);
 
   I2cCloseLayer();
-  if (call_cb) mHalWrapperCallback(HAL_NFC_CLOSE_CPLT_EVT, HAL_NFC_STATUS_OK);
+  if (call_cb) mHalWrapperCallback(HAL_NFC_CLOSE_CPLT_EVT,
+                                   send_ok ? HAL_NFC_STATUS_OK : HAL_NFC_STATUS_FAILED);
 
-  return 1;
+  return send_ok ? 1 : -1;
 }
 
 void hal_wrapper_send_core_config_prop() {
