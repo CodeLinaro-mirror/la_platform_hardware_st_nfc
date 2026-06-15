@@ -1434,31 +1434,35 @@ static bool stpropnci_cb_observe_mode_suspend(bool dir_from_upper,
   NCI_MSG_BLD_HDR1(pp, NCI_MSG_PROP_ANDROID);
   paylen = pp++;
   if (oid == ST_NCI_MSG_PROP_RF_OBSERVE_MODE_SUSPENDED) {
+    if (payloadlen < 5 || payloadlen < 5 + payload[4]) {
+      LOG_E("Invalid payload length");
+      return true;
+    }
+    uint8_t motiflen = (payload[4] > 2) ? (payload[4] - 2) : payload[4];
+    if (motiflen > (MAX_NCI_MESSAGE_LEN - 6)) {
+      motiflen = MAX_NCI_MESSAGE_LEN - 6;
+    }
+
     UINT8_TO_STREAM(pp, NCI_ANDROID_PASSIVE_OBSERVER_SUSPENDED_NTF);
     UINT8_TO_STREAM(pp, payload[3]);
     if (payload[4] > 2) {
       // skip CRC
       UINT8_TO_STREAM(pp, payload[4] - 2);
-      ARRAY_TO_STREAM(pp, payload + 5, payloadlen - 7);
     } else {
       UINT8_TO_STREAM(pp, payload[4]);
-      ARRAY_TO_STREAM(pp, payload + 5, payloadlen - 5);
     }
+    ARRAY_TO_STREAM(pp, payload + 5, motiflen);
 
     // Store values
     if ((payload[3] & 0x80) == 0x00) {
       // Store type
       stpropnci_state.observe_matching_exit_frame_type = payload[3] & 0x07;
-      if (payload[4] > 2) {
-        // skip CRC
-        stpropnci_state.observe_matching_exit_frame_len = payload[4] - 2;
-        memcpy(stpropnci_state.observe_matching_exit_frame, payload + 5,
-               payloadlen - 7);
-      } else {
-        stpropnci_state.observe_matching_exit_frame_len = payload[4];
-        memcpy(stpropnci_state.observe_matching_exit_frame, payload + 5,
-               payloadlen - 5);
+      stpropnci_state.observe_matching_exit_frame_len = motiflen;
+      if (motiflen > sizeof(stpropnci_state.observe_matching_exit_frame)) {
+        motiflen = sizeof(stpropnci_state.observe_matching_exit_frame);
       }
+      memcpy(stpropnci_state.observe_matching_exit_frame, payload + 5,
+             motiflen);
     } else {
       //specifics cases
       stpropnci_state.observe_mode_suspended = true;
