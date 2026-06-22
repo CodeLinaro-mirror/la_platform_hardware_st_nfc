@@ -319,6 +319,7 @@ void halWrapperDataCallback(uint16_t data_len, uint8_t* p_data) {
           } else {
             mHalWrapperState = HAL_WRAPPER_STATE_UPDATE;
             if (((p_data[3] == 0x01) && (p_data[8] == HW_ST54L)) ||
+                ((p_data[3] == 0x01) && (p_data[8] == HW_ST54M)) ||
                 ((p_data[2] == 0x41) && (p_data[3] == 0xA2))) {  // ST54L
               FwUpdateHandler(mHalHandle, data_len, p_data);
             } else {

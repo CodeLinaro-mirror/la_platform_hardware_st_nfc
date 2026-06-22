@@ -106,6 +106,50 @@ static uint8_t ApduSwitchToUser[] = {0x2F, 0x04, 0x0F, 0x84, 0xA0, 0x00,
                                      0x00, 0x0A, 0x20, 0x01, 0xFC, 0x63,
                                      0x2A, 0xE1, 0xFD, 0xAA, 0xD1, 0x9B};
 
+// APDUs for ST54M
+const int UK_NB_M = 2;
+const int UK_SIZE_M = 12;
+static uint8_t UserKeysM[UK_NB_M][UK_SIZE_M] = {
+    {0x00, 0x00, 0xFD, 0x31, 0xA2, 0x62, 0x8D, 0xBF, 0x46, 0xCE, 0x3F,
+     0xC0},  // Test
+    {0x00, 0x00, 0xFD, 0x31, 0xA2, 0x62, 0x8D, 0xBF, 0x46, 0xCE, 0x3F,
+     0xC0}};  // Production
+static uint8_t ApduPutKeyUserM[UK_NB_M][70] = {
+    {0x2F, 0x04, 0x43, 0x84, 0x11, 0x00, 0x00, 0x3E, 0x01, 0xB3,
+     0x56, 0x01,  // Test
+     0x00, 0x00, 0x00, 0x00, 0xC9, 0x04, 0x03, 0x5F, 0xD2, 0x54,
+     0x0F, 0xCE, 0x00, 0x00, 0x57, 0x80, 0x73, 0xB0, 0x16, 0xE6,
+     0xF0, 0x75, 0xE3, 0x11, 0x65, 0x5B, 0x21, 0xE3, 0x43, 0xFC,
+     0x89, 0x20, 0xA8, 0xF6, 0xA1, 0x52, 0xDE, 0xBB, 0x6C, 0x38,
+     0xFD, 0x39, 0xB1, 0x8E, 0x3C, 0x0B, 0xA8, 0x96, 0x9c, 0xEE,
+     0x33, 0xEE, 0x1D, 0x58, 0x9B, 0xB9, 0xD1, 0x89},
+    {0x2F, 0x04, 0x43, 0x84, 0x11, 0x00, 0x00, 0x3E, 0x01, 0xB3,
+     0x56, 0x01,  // Production
+     0x00, 0x00, 0x00, 0x00, 0xC9, 0x04, 0x03, 0x5F, 0xD2, 0x54,
+     0x0F, 0xCE, 0x00, 0x00, 0x57, 0x80, 0x73, 0xB0, 0x16, 0xE6,
+     0xF0, 0x75, 0xE3, 0x11, 0x65, 0x5B, 0x21, 0xE3, 0x43, 0xFC,
+     0x89, 0x20, 0xA8, 0xF6, 0xA1, 0x52, 0xDE, 0xBB, 0x6C, 0x38,
+     0xFD, 0x39, 0xB1, 0x8E, 0x3C, 0x0B, 0xA8, 0x96, 0x9c, 0xEE,
+     0x33, 0xEE, 0x1D, 0x58, 0x9B, 0xB9, 0xD1, 0x89}};
+static uint8_t ApduEraseUpgradeStartM[] = {
+    0x2F, 0x04, 0x16, 0x84, 0x35, 0x00, 0x00, 0x11, 0x00,
+    0x00, 0x00, 0x00, 0x01, 0x18, 0xE6, 0x5D, 0xA2, 0x83,
+    0x6A, 0xCB, 0x03, 0x89, 0x5A, 0x4F, 0x6D};
+static uint8_t ApduEraseNfcAreaM[] = {
+    0x2F, 0x04, 0x1B, 0x84, 0x36, 0x00, 0x00, 0x16, 0x00, 0x01,
+    0x00, 0x80, 0x00, 0x00, 0x00, 0x04, 0x5C, 0x00, 0xEB, 0x10,
+    0x63, 0x85, 0xEB, 0x4F, 0xEE, 0xE4, 0xB8, 0x6D, 0x93, 0xE9};
+static uint8_t ApduEraseUpgradeStopM[] = {
+    0x2F, 0x04, 0x13, 0x80, 0x33, 0x00, 0x00, 0x0E, 0x00, 0x02, 0x3A,
+    0xBA, 0x69, 0x04, 0x78, 0x62, 0xFB, 0x3D, 0xF6, 0x9D, 0x27, 0xF4};
+static uint8_t ApduSetVariousConfigM[] = {
+    0x2F, 0x04, 0x17, 0x84, 0x74, 0x00, 0x00, 0x12, 0x13,
+    0x04, 0x00, 0x83, 0x57, 0xFF, 0xCA, 0x3A, 0x0C, 0x28,
+    0x0D, 0x23, 0xF6, 0x13, 0xA8, 0xCF, 0xF3, 0x5D};
+static uint8_t ApduSwitchToUserM[] = {
+    0x2F, 0x04, 0x13, 0x84, 0xA0, 0x00, 0x00, 0x0E, 0x00, 0x01, 0xF0,
+    0xCA, 0x8A, 0x8A, 0x73, 0xB5, 0x7F, 0x13, 0xD3, 0xFC, 0x7B, 0xCA};
+
 static const uint8_t nciHeaderPropSetUwbConfig[9] = {
     0x2F, 0x02, 0x00, 0x04, 0x00, 0x16, 0x01, 0x00, 0x00};
 static const uint8_t nciGetPropConfig[8] = {0x2F, 0x02, 0x05, 0x03,
@@ -115,7 +159,8 @@ static const uint8_t nciSetPropConfig[9] = {0x2F, 0x02, 0x00, 0x04, 0x00,
 static uint8_t nciPropSetUwbConfig[128];
 static uint8_t nciPropSetConfig_CustomField[64];
 hal_fd_state_e mHalFDState = HAL_FD_STATE_AUTHENTICATE;
-hal_fd_st54l_state_e mHalFD54LState = HAL_FD_ST54L_STATE_PUY_KEYUSER;
+hal_fd_st54l_state_e mHalFD54LState = HAL_FD_ST54L_STATE_PUT_KEYUSER;
+hal_fd_st54m_state_e mHalFD54MState = HAL_FD_ST54M_STATE_PUT_KEYUSER;
 void SendExitLoadMode(HALHANDLE mmHalHandle);
 void SendSwitchToUserMode(HALHANDLE mmHalHandle);
 extern void hal_wrapper_update_complete();
@@ -254,6 +299,8 @@ int hal_fd_init() {
 
     if (mBinData[4] == 0x35) {
       mFWInfo->fileHwVersion = HW_ST54L;
+    } else if (mBinData[4] == 0x74) {
+      mFWInfo->fileHwVersion = HW_ST54M;
     } else {
       ret = fread(mApduAuthent, sizeof(uint8_t), 24, mFwFileBin);
       if (ret != 24) {
@@ -415,12 +462,24 @@ uint8_t ft_cmd_HwReset(uint8_t* pdata, uint8_t* clf_mode) {
 
     *clf_mode = FT_CLF_MODE_LOADER;
   } else if ((pdata[2] == 0x41) && (pdata[3] == 0xA2)) {
-    STLOG_HAL_D("-> Loader V3 Mode NCI_CORE_RESET_NTF received after HW Reset");
-    mFWInfo->chipHwVersion = HW_ST54L;
-    STLOG_HAL_D("   HwVersion = 0x%02X", mFWInfo->chipHwVersion);
+    if (pdata[4] == 0x10) {
+      STLOG_HAL_D(
+          "-> Loader V4 Mode NCI_CORE_RESET_NTF received after HW Reset");
+      mFWInfo->chipHwVersion = HW_ST54M;
+      /* retrieve Production type* from NCI_CORE_RESET_NTF */
+      mFWInfo->chipProdType = 0;
+      STLOG_HAL_D("   HwVersion = 0x%02X", mFWInfo->chipHwVersion);
+    } else {
+      STLOG_HAL_D(
+          "-> Loader V3 Mode NCI_CORE_RESET_NTF received after HW Reset");
+      mFWInfo->chipHwVersion = HW_ST54L;
+      STLOG_HAL_D("   HwVersion = 0x%02X", mFWInfo->chipHwVersion);
+      /* retrieve Production type* from NCI_CORE_RESET_NTF */
+      mFWInfo->chipProdType = GetProdType(&pdata[44]);
+      STLOG_HAL_D("   chipProdType = 0x%02X", mFWInfo->chipProdType);
+    }
     mFWInfo->chipFwVersion = 0;  // make sure FW will be updated.
-    /* retrieve Production type* from NCI_CORE_RESET_NTF */
-    mFWInfo->chipProdType = GetProdType(&pdata[44]);
+
     *clf_mode = FT_CLF_MODE_LOADER;
   } else {
     STLOG_HAL_E(
@@ -430,7 +489,8 @@ uint8_t ft_cmd_HwReset(uint8_t* pdata, uint8_t* clf_mode) {
   }
 
   if ((mFWInfo->chipHwVersion == HW_ST54J) ||
-      (mFWInfo->chipHwVersion == HW_ST54L)) {
+      (mFWInfo->chipHwVersion == HW_ST54L) ||
+      (mFWInfo->chipHwVersion == HW_ST54M)) {
     if ((mFwFileBin != NULL) &&
         (mFWInfo->fileFwVersion != mFWInfo->chipFwVersion)) {
       STLOG_HAL_D("---> Firmware update needed from 0x%08X to 0x%08X\n",
@@ -464,14 +524,16 @@ uint8_t ft_cmd_HwReset(uint8_t* pdata, uint8_t* clf_mode) {
   uint8_t FWVersionMinor =
       (uint8_t)((hal_fd_getFwInfo()->chipFwVersion & 0x00FF0000) >> 16);
 
-  if (hal_fd_getFwInfo()->chipHwVersion == HW_ST54L &&
-      (FWVersionMajor >= 0x2) && (FWVersionMinor >= 0x5)) {
+  if ((hal_fd_getFwInfo()->chipHwVersion == HW_ST54L &&
+       (FWVersionMajor >= 0x2) && (FWVersionMinor >= 0x5)) ||
+      (hal_fd_getFwInfo()->chipHwVersion == HW_ST54M)) {
     mFWCap->ObserveMode = 0x2;
   } else {
     mFWCap->ObserveMode = 0x1;
   }
-  if (hal_fd_getFwInfo()->chipHwVersion == HW_ST54L &&
-      (FWVersionMajor >= 0x2) && (FWVersionMinor >= 0x6)) {
+  if ((hal_fd_getFwInfo()->chipHwVersion == HW_ST54L &&
+       (FWVersionMajor >= 0x2) && (FWVersionMinor >= 0x6)) ||
+      (hal_fd_getFwInfo()->chipHwVersion == HW_ST54M)) {
     mFWCap->ExitFrameSupport = 0x1;
   } else {
     mFWCap->ExitFrameSupport = 0x0;
@@ -603,7 +665,8 @@ bool ft_CheckUWBConf() {
 void resetHandlerState() {
   STLOG_HAL_D("%s", __func__);
   mHalFDState = HAL_FD_STATE_AUTHENTICATE;
-  mHalFD54LState = HAL_FD_ST54L_STATE_PUY_KEYUSER;
+  mHalFD54LState = HAL_FD_ST54L_STATE_PUT_KEYUSER;
+  mHalFD54MState = HAL_FD_ST54M_STATE_PUT_KEYUSER;
 }
 
 /*******************************************************************************
@@ -752,10 +815,11 @@ static void UpdateHandlerST54L(HALHANDLE mHalHandle, uint16_t data_len,
   STLOG_HAL_D("%s : Enter state = %d", __func__, mHalFD54LState);
 
   switch (mHalFD54LState) {
-    case HAL_FD_ST54L_STATE_PUY_KEYUSER:
+    case HAL_FD_ST54L_STATE_PUT_KEYUSER:
       HalEventLogger::getInstance().store_timer_activity("ApduPutKeyUser1",
                                                          FW_TIMER_DURATION);
-      if (!HalSendDownstreamTimer(
+      if (mFWInfo->chipProdType >= UK_NB ||
+          !HalSendDownstreamTimer(
               mHalHandle, (uint8_t*)ApduPutKeyUser1[mFWInfo->chipProdType],
               sizeof(ApduPutKeyUser1[mFWInfo->chipProdType]),
               FW_TIMER_DURATION)) {
@@ -890,7 +954,7 @@ static void UpdateHandlerST54L(HALHANDLE mHalHandle, uint16_t data_len,
 
       I2cResetPulse();
       hal_wrapper_set_state(HAL_WRAPPER_STATE_OPEN);
-      mHalFD54LState = HAL_FD_ST54L_STATE_PUY_KEYUSER;
+      mHalFD54LState = HAL_FD_ST54L_STATE_PUT_KEYUSER;
       break;
 
     default:
@@ -901,6 +965,174 @@ static void UpdateHandlerST54L(HALHANDLE mHalHandle, uint16_t data_len,
   }
 }
 
+/*******************************************************************************
+**
+** Function         UpdateHandlerST54M
+**
+** Description      Handler to update ST54M NFCC FW.
+**
+** Parameters       mHalHandle - HAL handle
+**                  data_len   - Buffer length
+**                  p_data     - Data buffer from NFCC
+**
+**
+*******************************************************************************/
+static void UpdateHandlerST54M(HALHANDLE mHalHandle, uint16_t data_len,
+                               uint8_t* p_data) {
+  STLOG_HAL_D("%s : Enter state = %d", __func__, mHalFD54MState);
+
+  switch (mHalFD54MState) {
+    case HAL_FD_ST54M_STATE_PUT_KEYUSER:
+      HalEventLogger::getInstance().store_timer_activity("ApduPutKeyUserM",
+                                                         FW_TIMER_DURATION);
+      if (mFWInfo->chipProdType >= UK_NB_M ||
+          !HalSendDownstreamTimer(
+              mHalHandle,
+              (uint8_t*)ApduPutKeyUserM[mFWInfo->chipProdType],
+              sizeof(ApduPutKeyUserM[mFWInfo->chipProdType]),
+              FW_TIMER_DURATION)) {
+        STLOG_HAL_E("%s - SendDownstream failed", __func__);
+      }
+      mHalFD54MState = HAL_FD_ST54M_STATE_ERASE_UPGRADE_START;
+      break;
+
+    case HAL_FD_ST54M_STATE_ERASE_UPGRADE_START:
+      if ((p_data[data_len - 2] == 0x90) && (p_data[data_len - 1] == 0x00)) {
+        HalEventLogger::getInstance().store_timer_activity(
+            "ApduEraseUpgradeStart", FW_TIMER_DURATION);
+        if (!HalSendDownstreamTimer(
+                mHalHandle, (uint8_t*)ApduEraseUpgradeStartM,
+                sizeof(ApduEraseUpgradeStartM), FW_TIMER_DURATION)) {
+          STLOG_HAL_E("%s - SendDownstream failed", __func__);
+        }
+        mHalFD54MState = HAL_FD_ST54M_STATE_ERASE_NFC_AREA;
+      } else {
+        STLOG_HAL_D("%s - FW flash not succeeded", __func__);
+        SendSwitchToUserMode(mHalHandle);
+      }
+      break;
+
+    case HAL_FD_ST54M_STATE_ERASE_NFC_AREA:
+      if ((p_data[data_len - 2] == 0x90) && (p_data[data_len - 1] == 0x00)) {
+        HalEventLogger::getInstance().store_timer_activity("ApduEraseNfcArea",
+                                                           FW_TIMER_DURATION);
+        if (!HalSendDownstreamTimer(mHalHandle, (uint8_t*)ApduEraseNfcAreaM,
+                                    sizeof(ApduEraseNfcAreaM),
+                                    FW_TIMER_DURATION)) {
+          STLOG_HAL_E("%s - SendDownstream failed", __func__);
+        }
+        mHalFD54MState = HAL_FD_ST54M_STATE_ERASE_UPGRADE_STOP;
+      } else {
+        STLOG_HAL_D("%s - FW flash not succeeded", __func__);
+        SendSwitchToUserMode(mHalHandle);
+      }
+      break;
+
+    case HAL_FD_ST54M_STATE_ERASE_UPGRADE_STOP:
+      if ((p_data[data_len - 2] == 0x90) && (p_data[data_len - 1] == 0x00)) {
+        HalEventLogger::getInstance().store_timer_activity(
+            "ApduEraseUpgradeStop", FW_TIMER_DURATION);
+        if (!HalSendDownstreamTimer(mHalHandle, (uint8_t*)ApduEraseUpgradeStopM,
+                                    sizeof(ApduEraseUpgradeStopM),
+                                    FW_TIMER_DURATION)) {
+          STLOG_HAL_E("%s - SendDownstream failed", __func__);
+        }
+        mHalFD54MState = HAL_FD_ST54M_STATE_SEND_RAW_APDU;
+      } else {
+        STLOG_HAL_D("%s - FW flash not succeeded", __func__);
+        SendSwitchToUserMode(mHalHandle);
+      }
+      break;
+
+    case HAL_FD_ST54M_STATE_SEND_RAW_APDU:
+      STLOG_HAL_D("%s - mHalFDState = HAL_FD_ST54M_STATE_SEND_RAW_APDU",
+                  __func__);
+      if ((p_data[0] == 0x4f) && (p_data[1] == 0x04)) {
+        if ((p_data[data_len - 2] == 0x90) && (p_data[data_len - 1] == 0x00)) {
+          mRetry = true;
+
+          fgetpos(mFwFileBin, &mPos);  // save current position in stream
+          if ((fread(mBinData, sizeof(uint8_t), 3, mFwFileBin) == 3) &&
+              (fread(mBinData + 3, sizeof(uint8_t), mBinData[2], mFwFileBin) ==
+               mBinData[2])) {
+            HalEventLogger::getInstance().store_timer_activity(
+                "mBinData", FW_TIMER_DURATION);
+            if (!HalSendDownstreamTimer(mHalHandle, mBinData, mBinData[2] + 3,
+                                        FW_TIMER_DURATION)) {
+              STLOG_HAL_E("%s - SendDownstream failed", __func__);
+            }
+          } else {
+            STLOG_HAL_D("%s - EOF of FW binary", __func__);
+            HalEventLogger::getInstance().store_timer_activity(
+                "ApduSetVariousConfig", FW_TIMER_DURATION);
+            if (!HalSendDownstreamTimer(
+                    mHalHandle, (uint8_t*)ApduSetVariousConfigM,
+                    sizeof(ApduSetVariousConfigM), FW_TIMER_DURATION)) {
+              STLOG_HAL_E("%s - SendDownstream failed", __func__);
+            }
+            mHalFD54MState = HAL_FD_ST54M_STATE_SET_CONFIG;
+          }
+        } else if (mRetry == true) {
+          STLOG_HAL_D("%s - Last Tx was NOK. Retry", __func__);
+          mRetry = false;
+          fsetpos(mFwFileBin, &mPos);
+          if ((fread(mBinData, sizeof(uint8_t), 3, mFwFileBin) == 3) &&
+              (fread(mBinData + 3, sizeof(uint8_t), mBinData[2], mFwFileBin) ==
+               mBinData[2])) {
+            HalEventLogger::getInstance().store_timer_activity(
+                "Last Tx was NOK. Retry", FW_TIMER_DURATION);
+            if (!HalSendDownstreamTimer(mHalHandle, mBinData, mBinData[2] + 3,
+                                        FW_TIMER_DURATION)) {
+              STLOG_HAL_E("%s - SendDownstream failed", __func__);
+            }
+            fgetpos(mFwFileBin, &mPos);  // save current position in stream
+          } else {
+            STLOG_HAL_D("%s - EOF of FW binary", __func__);
+            HalEventLogger::getInstance().store_timer_activity(
+                "ApduSetVariousConfig", FW_TIMER_DURATION);
+            if (!HalSendDownstreamTimer(
+                    mHalHandle, (uint8_t*)ApduSetVariousConfigM,
+                    sizeof(ApduSetVariousConfigM), FW_TIMER_DURATION)) {
+              STLOG_HAL_E("%s - SendDownstream failed", __func__);
+            }
+            mHalFD54MState = HAL_FD_ST54M_STATE_SET_CONFIG;
+          }
+        } else {
+          STLOG_HAL_D("%s - FW flash not succeeded.", __func__);
+
+          I2cResetPulse();
+          SendSwitchToUserMode(mHalHandle);
+        }
+      }
+      break;
+
+    case HAL_FD_ST54M_STATE_SET_CONFIG:
+
+      if ((p_data[0] == 0x4f) && (p_data[1] == 0x04)) {
+        SendSwitchToUserMode(mHalHandle);
+      }
+      break;
+
+    case HAL_FD_ST54M_STATE_SWITCH_TO_USER:
+      if ((p_data[data_len - 2] != 0x90) || (p_data[data_len - 1] != 0x00)) {
+        STLOG_HAL_D(
+            "%s - Error exiting loader mode, i.e. a problem occurred during FW "
+            "update",
+            __func__);
+      }
+
+      I2cResetPulse();
+      hal_wrapper_set_state(HAL_WRAPPER_STATE_OPEN);
+      mHalFD54MState = HAL_FD_ST54M_STATE_PUT_KEYUSER;
+      break;
+
+    default:
+      STLOG_HAL_E("%s - mHalFD54MState = unknown", __func__);
+      STLOG_HAL_E("%s - FW flash not succeeded", __func__);
+      SendSwitchToUserMode(mHalHandle);
+      break;
+  }
+}
 /*******************************************************************************
 **
 ** Function         FwUpdateHandler
@@ -919,6 +1151,8 @@ void FwUpdateHandler(HALHANDLE mHalHandle, uint16_t data_len, uint8_t* p_data) {
       << __func__ << "Enter" << std::endl;
   if (mFWInfo->chipHwVersion == HW_ST54L) {
     UpdateHandlerST54L(mHalHandle, data_len, p_data);
+  } else if (mFWInfo->chipHwVersion == HW_ST54M) {
+    UpdateHandlerST54M(mHalHandle, data_len, p_data);
   } else {
     UpdateHandler(mHalHandle, data_len, p_data);
   }
@@ -929,7 +1163,7 @@ void FwUpdateHandler(HALHANDLE mHalHandle, uint16_t data_len, uint8_t* p_data) {
 
 void ApplyCustomParamHandler(HALHANDLE mHalHandle, uint16_t data_len,
                              uint8_t* p_data) {
-  ALOGI("%s - Enter\n", __func__);
+  ALOGI("%s - Enter ", __func__);
   HalEventLogger::getInstance().log()
       << __func__ << "Enter" << std::endl;
   if (data_len < 3) {
@@ -1117,7 +1351,7 @@ void ApplyUwbParamHandler(HALHANDLE mHalHandle, uint16_t data_len,
               nciPropSetConfig_CustomField[14] = mFWInfo->fileUwbVersion;
 
               if (!HalSendDownstream(mHalHandle, nciPropSetConfig_CustomField,
-                                      nciPropSetConfig_CustomField[2] + 3)) {
+                                     nciPropSetConfig_CustomField[2] + 3)) {
                 STLOG_HAL_E("%s - SendDownstream failed", __func__);
               }
             }
@@ -1162,9 +1396,18 @@ void SendSwitchToUserMode(HALHANDLE mmHalHandle) {
   STLOG_HAL_D("%s: enter", __func__);
   HalEventLogger::getInstance().store_timer_activity("SendSwitchToUserMode",
                                                      FW_TIMER_DURATION);
-  if (!HalSendDownstreamTimer(mmHalHandle, ApduSwitchToUser,
-                              sizeof(ApduSwitchToUser), FW_TIMER_DURATION)) {
-    STLOG_HAL_E("%s - SendDownstream failed", __func__);
+  if (hal_fd_getFwInfo()->chipHwVersion == HW_ST54L) {
+    if (!HalSendDownstreamTimer(mmHalHandle, ApduSwitchToUser,
+                                sizeof(ApduSwitchToUser), FW_TIMER_DURATION)) {
+      STLOG_HAL_E("%s - SendDownstream failed", __func__);
+    }
+    mHalFD54LState = HAL_FD_ST54L_STATE_SWITCH_TO_USER;
+
+  } else {
+    if (!HalSendDownstreamTimer(mmHalHandle, ApduSwitchToUserM,
+                                sizeof(ApduSwitchToUserM), FW_TIMER_DURATION)) {
+      STLOG_HAL_E("%s - SendDownstream failed", __func__);
+    }
+    mHalFD54MState = HAL_FD_ST54M_STATE_SWITCH_TO_USER;
   }
-  mHalFD54LState = HAL_FD_ST54L_STATE_SWITCH_TO_USER;
 }
