@@ -174,6 +174,7 @@ int hal_wrapper_close(int call_cb, int nfc_mode) {
   usleep(50000);
 
   I2cCloseLayer();
+  mHalHandle = NULL;
   if (call_cb) mHalWrapperCallback(HAL_NFC_CLOSE_CPLT_EVT,
                                    send_ok ? HAL_NFC_STATUS_OK : HAL_NFC_STATUS_FAILED);
 
