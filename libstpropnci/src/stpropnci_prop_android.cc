@@ -112,6 +112,10 @@ bool stpropnci_process_prop_android(bool inform_only, bool dir_from_upper,
 
   switch (mt) {
     case NCI_MT_CMD:
+      if (dir_from_upper != MSG_DIR_FROM_STACK) {
+        LOG_E(" Unexpected CMD coming from NFCC");
+        return false;
+      }
       switch (payload[3]) {
         case NCI_ANDROID_GET_CAPS:
 
@@ -246,6 +250,17 @@ bool stpropnci_process_prop_android(bool inform_only, bool dir_from_upper,
         // This command is not yet in AOSP 25Q2
         case NCI_ANDROID_SET_UID_AND_SAK:
           // Store parameters UID and SAK
+          if (payload[6] > sizeof(stpropnci_state.uid)) {
+            LOG_E("UID length too long: %d", payload[6]);
+            stpropnci_build_prop_status_rsp(
+                stpropnci_state.tmpbuff, stpropnci_state.tmpbufflen,
+                NCI_MSG_PROP_ANDROID, NCI_ANDROID_SET_UID_AND_SAK,
+                NCI_STATUS_MESSAGE_CORRUPTED);
+            handled =
+                stpropnci_pump_post(MSG_DIR_TO_STACK, stpropnci_state.tmpbuff,
+                                    *stpropnci_state.tmpbufflen, nullptr);
+            break;
+          }
           stpropnci_state.uid_length = payload[6];
           memcpy(stpropnci_state.uid, payload + 7, payload[6]);
           stpropnci_state.sak = payload[9 + payload[6]];
@@ -1568,7 +1583,13 @@ static bool stpropnci_process_uid_and_sak_steps(bool dir_from_upper,
     // Got RSP to PROP_GET_CONFIG, modify values and call PROP_SET_CONFIG
     stpropnci_state.uid_and_sak_state = stpropnci_state::UID_N_SAK_SET_CONFIG;
 
-    uint8_t ndef_ncfee_config[payload[6]];
+    if (payload[6] < 72 + stpropnci_state.uid_length) {
+      LOG_E("Payload length too small: %d", payload[6]);
+      stpropnci_prop_uid_and_sak_send_rsp(NCI_STATUS_FAILED);
+      return true;
+    }
+
+    uint8_t ndef_ncfee_config[256];
     memcpy(ndef_ncfee_config, payload + 7, payload[6]);
     ndef_ncfee_config[20] = stpropnci_state.uid_length;
     ndef_ncfee_config[26] = stpropnci_state.sak;

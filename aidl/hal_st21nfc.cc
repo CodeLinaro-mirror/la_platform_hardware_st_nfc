@@ -528,7 +528,7 @@ int StNfc_hal_core_initialized() {
   (void)pthread_mutex_lock(&hal_mtx);
   if (hal_is_closed) {
     (void)pthread_mutex_unlock(&hal_mtx);
-    return 0;
+    return 1;
   }
   hal_wrapper_send_config();
   (void)pthread_mutex_unlock(&hal_mtx);
