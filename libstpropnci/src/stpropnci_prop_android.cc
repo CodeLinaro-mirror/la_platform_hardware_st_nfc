@@ -245,6 +245,18 @@ bool stpropnci_process_prop_android(bool inform_only, bool dir_from_upper,
 #ifdef NCI_ANDROID_SET_UID_AND_SAK
         // This command is not yet in AOSP 25Q2
         case NCI_ANDROID_SET_UID_AND_SAK:
+          if (payloadlen < 7 || payload[6] > sizeof(stpropnci_state.uid) ||
+              payloadlen < 10 + payload[6]) {
+            LOG_E("Invalid NCI_ANDROID_SET_UID_AND_SAK payload");
+            stpropnci_build_prop_status_rsp(
+                stpropnci_state.tmpbuff, stpropnci_state.tmpbufflen,
+                NCI_MSG_PROP_ANDROID,
+                NCI_ANDROID_SET_UID_AND_SAK, NCI_STATUS_MESSAGE_CORRUPTED);
+            handled =
+                stpropnci_pump_post(MSG_DIR_TO_STACK, stpropnci_state.tmpbuff,
+                                    *stpropnci_state.tmpbufflen, nullptr);
+            break;
+          }
           // Store parameters UID and SAK
           stpropnci_state.uid_length = payload[6];
           memcpy(stpropnci_state.uid, payload + 7, payload[6]);
@@ -1557,6 +1569,11 @@ static bool stpropnci_process_uid_and_sak_steps(bool dir_from_upper,
   uint8_t *pp = buf, *paylen;
 
   stpropnci_tmpbuff_reset();
+  if (payloadlen < 4) {
+    LOG_E("PROP response payload too short: %d", payloadlen);
+    stpropnci_prop_uid_and_sak_send_rsp(NCI_STATUS_FAILED);
+    return true;
+  }
   // Check status code of last response
   if (payload[3] != NCI_STATUS_OK) {
     stpropnci_prop_uid_and_sak_send_rsp(payload[3]);
@@ -1565,6 +1582,12 @@ static bool stpropnci_process_uid_and_sak_steps(bool dir_from_upper,
   if (stpropnci_state.uid_and_sak_state ==
       stpropnci_state::UID_N_SAK_GET_CONFIG) {
     LOG_D("Received PROP_GET_CONFIG_RSP");
+    if (payloadlen < 7 || payload[6] < 72 + stpropnci_state.uid_length ||
+        payloadlen < 7 + payload[6]) {
+      LOG_E("Invalid PROP_GET_CONFIG_RSP payload");
+      stpropnci_prop_uid_and_sak_send_rsp(NCI_STATUS_FAILED);
+      return true;
+    }
     // Got RSP to PROP_GET_CONFIG, modify values and call PROP_SET_CONFIG
     stpropnci_state.uid_and_sak_state = stpropnci_state::UID_N_SAK_SET_CONFIG;
 
