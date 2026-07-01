@@ -479,6 +479,10 @@ bool stpropnci_process_prop_st(bool inform_only, bool dir_from_upper,
           break;
 
         case ST_NCI_MSG_PROP_RF_OBSERVE_MODE_SUSPENDED:
+          if (payloadlen < 5 || payloadlen < 5 + payload[4]) {
+            LOG_E("Invalid payload length");
+            break;
+          }
           stpropnci_state.observe_mode_suspended = true;
           // send NCI_ANDROID_PASSIVE_OBSERVER_SUSPENDED_NTF
           NCI_MSG_BLD_HDR0(pp, NCI_MT_NTF, NCI_GID_PROP);
@@ -491,7 +495,11 @@ bool stpropnci_process_prop_st(bool inform_only, bool dir_from_upper,
             const uint8_t* in = payload + 3;
             uint8_t motiflen;
             UINT8_TO_STREAM(pp, *in++);  // type byte
-            motiflen = *in++ - 2;
+            motiflen = (*in > 2) ? (*in - 2) : *in;
+            in++;
+            if (motiflen > (MAX_NCI_MESSAGE_LEN - 6)) {
+              motiflen = MAX_NCI_MESSAGE_LEN - 6;
+            }
             UINT8_TO_STREAM(pp, motiflen);      // length byte
             ARRAY_TO_STREAM(pp, in, motiflen);  // matching motif except the CRC
           }
