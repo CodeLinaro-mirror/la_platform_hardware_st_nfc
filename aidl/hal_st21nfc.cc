@@ -433,7 +433,7 @@ int StNfc_hal_write(uint16_t data_len, const uint8_t* p_data) {
         prefix_match = true;
       }
 
-      nci_cmd[ll_index++] = p_data[index++];
+      nci_cmd[ll_index++] = (p_data[index++] | 0x08);
       nci_cmd[ll_index++] =
           (!prefix_match) ? p_data[index++] + 4 : p_data[index++];
       nci_cmd[ll_index++] = p_data[index++];
