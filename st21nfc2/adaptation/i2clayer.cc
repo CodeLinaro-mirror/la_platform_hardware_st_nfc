@@ -480,6 +480,7 @@ static int i2cWrite(int fid, const uint8_t* pvBuffer, int length) {
   int halfsecs = 0;
   int clk_state = -1;
   char msg[LINUX_DBGBUFFER_SIZE];
+  bool fatal_error = false;
 
   if ((hal_ctrl_clk) && length >= 4 &&
       pvBuffer[0] == 0x20 && pvBuffer[1] == 0x09) {
@@ -526,6 +527,10 @@ redo:
     if (result < 0) {
       strerror_r(errno, msg, LINUX_DBGBUFFER_SIZE);
       STLOG_HAL_W("! i2cWrite!!, errno is '%s'", msg);
+      if (errno == EREMOTEIO || errno == ENXIO) {
+        STLOG_HAL_E("Fatal ERROR errno %d(%s)", errno, msg);
+        fatal_error = true;
+      }
       usleep(4000);
       retries++;
     } else if (result > 0) {
@@ -539,7 +544,7 @@ redo:
   }
   /* If we're here, we failed to write to NFCC. Retry after 500ms because some
   CPUs have shown such long unavailability sometimes */
-  if (halfsecs < 10) {
+  if (!fatal_error && halfsecs < 10) {
     usleep(500000);
     retries = 0;
     halfsecs++;
