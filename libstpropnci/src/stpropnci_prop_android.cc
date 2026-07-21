@@ -1208,7 +1208,7 @@ static bool stpropnci_build_set_exit_frame_cmd(uint8_t *buf, uint16_t *buflen,
     }
 
     // if needed to remap the technologies, we could do it here
-    UINT8_TO_STREAM(pp, qual);                        // qualifier
+    UINT8_TO_STREAM(pp, qual | 0x08);                 // qualifier
     UINT8_TO_STREAM(pp, vallen + (has_crc ? 4 : 0));  // len
     if (!has_crc) {
       pVal = pp + 1;
