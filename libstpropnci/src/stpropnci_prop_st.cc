@@ -654,8 +654,8 @@ static bool stpropnci_prop_st_cb_apdu_gate_atr(const uint8_t* payload,
 
   stpropnci_tmpbuff_reset();
 
-  if (payload[1] == 0x80) {
-    while (level != 3)  // BWI is 4MSB of TB3
+  if (payloadlen >= 2 && payload[1] == 0x80) {
+    while (level != 3 && bwi_idx < payloadlen)  // BWI is 4MSB of TB3
     {
       nb_bit_set = 0;
       for (int i = 0; i < 4; i++)  // Check bitmap (T0 or TDi)
@@ -676,7 +676,7 @@ static bool stpropnci_prop_st_cb_apdu_gate_atr(const uint8_t* payload,
       bwi_idx += nb_bit_set;
     }
 
-    if (level == 3)  // Level 3 reached
+    if (level == 3 && bwi_idx < payloadlen)  // Level 3 reached
     {
       nb_bit_set = 0;
       // Check if TA3 is here, is so, go next byte
@@ -687,12 +687,14 @@ static bool stpropnci_prop_st_cb_apdu_gate_atr(const uint8_t* payload,
       if (payload[bwi_idx] & 0x20) {
         nb_bit_set++;
         bwi_idx += nb_bit_set;
-        bwi = (payload[bwi_idx] & 0xF0) >> 4;
-        stpropnci_state.tx_waiting_time = (0x1 << bwi) * 100;  // in ms
-        stpropnci_state.tx_waiting_time =
-            (stpropnci_state.tx_waiting_time * 10) /
-            3;  // eSE clock may run at 30%
-        LOG_I(" APDU gate waiting time=%d", stpropnci_state.tx_waiting_time);
+        if (bwi_idx < payloadlen) {
+          bwi = (payload[bwi_idx] & 0xF0) >> 4;
+          stpropnci_state.tx_waiting_time = (0x1 << bwi) * 100;  // in ms
+          stpropnci_state.tx_waiting_time =
+              (stpropnci_state.tx_waiting_time * 10) /
+              3;  // eSE clock may run at 30%
+          LOG_I(" APDU gate waiting time=%d", stpropnci_state.tx_waiting_time);
+        }
       }
     }
   } else {
@@ -733,7 +735,12 @@ static bool stpropnci_prop_st_cb_apdu_gate_transceive(
   uint8_t type, instruction;
 
   stpropnci_tmpbuff_reset();
-  LOG_D("0x%x 0x%x 0x%x", payload[0], payload[1], payload[2]);
+  if (payloadlen < 2) {
+    LOG_E("HCI payload too short");
+    return false;
+  }
+  LOG_D("0x%x 0x%x 0x%x", payload[0], payload[1],
+        (payloadlen > 2) ? payload[2] : 0);
 
   if ((payload[0] & 0x7F) != stpropnci_state.apdu_pipe_id) {
     LOG_E("HCI data not from APDU pipe");
@@ -753,7 +760,13 @@ static bool stpropnci_prop_st_cb_apdu_gate_transceive(
   UINT8_TO_STREAM(pp, ST_PROP_NCI_TRANSCEIVE_ADPU_GATE);
   UINT8_TO_STREAM(pp, NFC_STATUS_OK);
   if (instruction == EVT_TRANSMIT_DATA) {
-    ARRAY_TO_STREAM(pp, (payload + 2), payloadlen - 2);
+    if (payloadlen > 2) {
+      if ((size_t)(MAX_NCI_MESSAGE_LEN - (pp - buf)) < (size_t)(payloadlen - 2)) {
+        LOG_E("APDU gate response payload exceeds buffer size");
+        return false;
+      }
+      ARRAY_TO_STREAM(pp, (payload + 2), payloadlen - 2);
+    }
   }
 
   *paylen = pp - (paylen + 1);
@@ -1305,11 +1318,20 @@ static bool stpropnci_prop_st_cb_get_custom_polling_rsp(
 
   stpropnci_tmpbuff_reset();
 
+  if (payloadlen < 3) {
+    LOG_E("payload too short");
+    return false;
+  }
+
   // build the response to stack
   NCI_MSG_BLD_HDR0(pp, NCI_MT_RSP, NCI_GID_PROP);
   NCI_MSG_BLD_HDR1(pp, ST_PROP_NCI_OID);
   paylen = pp++;
   UINT8_TO_STREAM(pp, ST_PROP_GET_RF_CUSTOM_POLL_FRAME);
+  if ((size_t)(MAX_NCI_MESSAGE_LEN - (pp - buf)) < (size_t)(payloadlen - 3)) {
+    LOG_E("ST_PROP_GET_RF_CUSTOM_POLL_FRAME response payload exceeds buffer size");
+    return false;
+  }
   ARRAY_TO_STREAM(pp, payload+3, payloadlen - 3);
 
   // Update the pending fields

@@ -36,6 +36,7 @@ AIBinder_DeathRecipient* clientDeathRecipient = nullptr;
 pthread_mutex_t mLockOpenClose = PTHREAD_MUTEX_INITIALIZER;
 uint64_t mOpenCount = 0;
 stHalCookie mHalCookie;
+pthread_mutex_t sCallbackLock = PTHREAD_MUTEX_INITIALIZER;
 
 void OnDeath(void* cookie) {
   pthread_mutex_lock(&mLockOpenClose);
@@ -65,7 +66,9 @@ void OnDeath(void* cookie) {
   } else {
     pthread_mutex_lock(&mLockOpenClose);
     mOpenCount++;
+    pthread_mutex_lock(&sCallbackLock);
     Nfc::mCallback = clientCallback;
+    pthread_mutex_unlock(&sCallbackLock);
     mHalCookie.mOpenCount = mOpenCount;
     mHalCookie.nfc = this;
 
@@ -101,7 +104,9 @@ void OnDeath(void* cookie) {
   } else {
     ret = StNfc_hal_close(NFC_MODE_OFF);
   }
+  pthread_mutex_lock(&sCallbackLock);
   Nfc::mCallback = nullptr;
+  pthread_mutex_unlock(&sCallbackLock);
   AIBinder_DeathRecipient_delete(clientDeathRecipient);
   clientDeathRecipient = nullptr;
   pthread_mutex_unlock(&mLockOpenClose);
