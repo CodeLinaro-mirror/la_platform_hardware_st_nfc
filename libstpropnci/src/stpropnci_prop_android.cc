@@ -736,6 +736,7 @@ static bool stpropnci_cb_generate_polling_loop_frame(bool dir_from_upper,
   while (1) {
     uint8_t T;
     bool process = false;
+    bool stop_processing = false;
 
     // Check there is a full TLV
     if (current_tlv_pos + 1 > payloadlen) break;
@@ -812,6 +813,10 @@ static bool stpropnci_cb_generate_polling_loop_frame(bool dir_from_upper,
       switch (T) {
         case FWLOG_T_fieldOn:
         case FWLOG_T_fieldOff:
+          if ((MAX_NCI_MESSAGE_LEN - (pp - buf)) < 9) {
+            stop_processing = true;
+            break;
+          }
           // fill this TLV
           UINT8_TO_STREAM(pp, TAG_FIELD_CHANGE);
           UINT8_TO_STREAM(pp, flag);
@@ -967,6 +972,11 @@ static bool stpropnci_cb_generate_polling_loop_frame(bool dir_from_upper,
           }
 
           // Now prepare the TLV
+          size_t required = 8 + (availlen > 0 ? availlen : 0);
+          if (MAX_NCI_MESSAGE_LEN - (pp - buf) < required) {
+            stop_processing = true;
+            break;
+          }
           UINT8_TO_STREAM(pp, type);
           UINT8_TO_STREAM(pp, flag);
           UINT8_TO_STREAM(pp, 5 + availlen);
@@ -981,6 +991,7 @@ static bool stpropnci_cb_generate_polling_loop_frame(bool dir_from_upper,
           break;
       }
 
+      if (stop_processing) break;
       // Mark the TLV added in PF
       conv_tlv++;
     }
