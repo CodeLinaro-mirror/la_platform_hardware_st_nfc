@@ -250,6 +250,16 @@ int hal_wrapper_close(int call_cb, int nfc_mode) {
   STLOG_HAL_D("%s - Sending PROP_NFC_MODE_SET_CMD(%d)", __func__, nfc_mode);
   uint8_t propNfcModeSetCmdQb[] = {0x2f, 0x02, 0x02, 0x02, (uint8_t)nfc_mode};
 
+  if (mHalWrapperState == HAL_WRAPPER_STATE_CLOSED || mHalHandle == NULL) {
+    STLOG_HAL_D("%s - Already closed or mHalHandle is NULL", __func__);
+    mHalWrapperState = HAL_WRAPPER_STATE_CLOSED;
+    mHalHandle = NULL;
+    if (call_cb && mHalWrapperCallback) {
+      mHalWrapperCallback(HAL_NFC_CLOSE_CPLT_EVT, HAL_NFC_STATUS_OK);
+    }
+    return 1;
+  }
+
   mHalWrapperState = HAL_WRAPPER_STATE_CLOSING;
   is_st_stack = false;
   HalEventLogger::getInstance().log() << __func__ << std::endl;
@@ -268,8 +278,11 @@ int hal_wrapper_close(int call_cb, int nfc_mode) {
 
   I2cCloseLayer();
   mHalHandle = NULL;
-  if (call_cb) mHalWrapperCallback(HAL_NFC_CLOSE_CPLT_EVT,
-                                   send_ok ? HAL_NFC_STATUS_OK : HAL_NFC_STATUS_FAILED);
+  mHalWrapperState = HAL_WRAPPER_STATE_CLOSED;
+  if (call_cb && mHalWrapperCallback) {
+    mHalWrapperCallback(HAL_NFC_CLOSE_CPLT_EVT,
+                        send_ok ? HAL_NFC_STATUS_OK : HAL_NFC_STATUS_FAILED);
+  }
 
   return send_ok ? 1 : -1;
 }
