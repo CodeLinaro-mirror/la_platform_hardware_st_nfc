@@ -31,11 +31,17 @@ static const uint8_t EVT_TRANSMIT_DATA = 0x10;
 
 static bool g_outgoing_cb_called = false;
 static int g_outgoing_cb_count = 0;
+static bool g_outgoing_to_stack_called = false;
+static int g_outgoing_to_stack_count = 0;
 static std::vector<uint8_t> g_outgoing_last_payload;
-static void test_outgoing_cb(bool /*dir_to_nfcc*/, uint8_t* payload,
+static void test_outgoing_cb(bool dir_to_nfcc, uint8_t* payload,
                              uint16_t payloadlen) {
   g_outgoing_cb_called = true;
   g_outgoing_cb_count++;
+  if (!dir_to_nfcc) {
+    g_outgoing_to_stack_called = true;
+    g_outgoing_to_stack_count++;
+  }
   g_outgoing_last_payload.assign(payload, payload + payloadlen);
 }
 
@@ -44,6 +50,8 @@ class StpropnciTest : public ::testing::Test {
   void SetUp() override {
     g_outgoing_cb_called = false;
     g_outgoing_cb_count = 0;
+    g_outgoing_to_stack_called = false;
+    g_outgoing_to_stack_count = 0;
     g_outgoing_last_payload.clear();
     ASSERT_TRUE(stpropnci_init(1, test_outgoing_cb));
     stpropnci_state.apdu_pipe_id = 0x05;
@@ -159,6 +167,14 @@ TEST_F(StpropnciTest, GetCustomPollingRsp_ShortPayload_IsRejected) {
 bool WaitForOutgoingCb(int max_retries = 50) {
   for (int i = 0; i < max_retries; i++) {
     if (g_outgoing_cb_called) return true;
+    usleep(2000);
+  }
+  return false;
+}
+
+bool WaitForOutgoingToStackCb(int max_retries = 50) {
+  for (int i = 0; i < max_retries; i++) {
+    if (g_outgoing_to_stack_called) return true;
     usleep(2000);
   }
   return false;
@@ -347,4 +363,270 @@ TEST_F(StpropnciTest, RfIntfActivated_CustPollValidPayload_IsProcessed) {
   stpropnci_process(MSG_DIR_FROM_NFCC, pkt, sizeof(pkt));
   EXPECT_TRUE(WaitForOutgoingCb());
   EXPECT_TRUE(stpropnci_state.is_rf_intf_cust_tx);
+}
+
+TEST_F(StpropnciTest, DuplicateRsp_AfterRetriedCmd_IsSwallowed) {
+  // Send CORE_SET_CONFIG_CMD from stack
+  uint8_t cmd[] = {0x20, 0x02, 0x04, 0x01, 0x02, 0x01, 0x00};
+  stpropnci_process(MSG_DIR_FROM_STACK, cmd, sizeof(cmd));
+
+  // Wait for command to reach toAck queue and mark it as retried
+  msg_t* m = nullptr;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr) {
+      m = stpropnci_state.pumpstate.toAck.next;
+      m->retried = true;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  ASSERT_NE(m, nullptr);
+
+  // Send 1st response from NFCC
+  g_outgoing_to_stack_called = false;
+  int count_before_first_rsp = g_outgoing_to_stack_count;
+  uint8_t rsp[] = {0x40, 0x02, 0x02, 0x00, 0x00};
+  stpropnci_process(MSG_DIR_FROM_NFCC, rsp, sizeof(rsp));
+  EXPECT_TRUE(WaitForOutgoingToStackCb());
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_first_rsp + 1);
+
+  // Send 2nd (duplicate) response from NFCC
+  g_outgoing_to_stack_called = false;
+  bool handled = stpropnci_process(MSG_DIR_FROM_NFCC, rsp, sizeof(rsp));
+  EXPECT_TRUE(handled);
+  // Duplicate response must NOT be forwarded to upper stack
+  usleep(10000);
+  EXPECT_FALSE(g_outgoing_to_stack_called);
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_first_rsp + 1);
+}
+
+TEST_F(StpropnciTest, StaleRsp_WhilePendingDifferentCmd_IsDropped) {
+  // Send Command A (CORE_SET_CONFIG_CMD)
+  uint8_t cmdA[] = {0x20, 0x02, 0x04, 0x01, 0x02, 0x01, 0x00};
+  stpropnci_process(MSG_DIR_FROM_STACK, cmdA, sizeof(cmdA));
+
+  // Wait for Command A to reach toAck queue (sent downstream to NFCC)
+  bool cmdA_in_toAck = false;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr) {
+      cmdA_in_toAck = true;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  ASSERT_TRUE(cmdA_in_toAck);
+
+  // Acknowledge Command A
+  g_outgoing_to_stack_called = false;
+  uint8_t rspA[] = {0x40, 0x02, 0x02, 0x00, 0x00};
+  stpropnci_process(MSG_DIR_FROM_NFCC, rspA, sizeof(rspA));
+  EXPECT_TRUE(WaitForOutgoingToStackCb());
+
+  // Send Command B (CORE_SET_POWER_SUB_STATE_CMD, OID 0x09)
+  uint8_t cmdB[] = {0x20, 0x09, 0x01, 0x03};
+  stpropnci_process(MSG_DIR_FROM_STACK, cmdB, sizeof(cmdB));
+
+  // Wait for Command B to reach toAck queue (sent downstream to NFCC)
+  bool cmdB_in_toAck = false;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr) {
+      cmdB_in_toAck = true;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  ASSERT_TRUE(cmdB_in_toAck);
+
+  // Send stale duplicate Response A (OID 0x02) while waiting for Command B (OID 0x09)
+  g_outgoing_to_stack_called = false;
+  int count_before_stale = g_outgoing_to_stack_count;
+  bool handled = stpropnci_process(MSG_DIR_FROM_NFCC, rspA, sizeof(rspA));
+  EXPECT_TRUE(handled);
+  usleep(10000);
+  EXPECT_FALSE(g_outgoing_to_stack_called);
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_stale);
+
+  // Send Response B (OID 0x09) - should be received and forwarded to stack
+  uint8_t rspB[] = {0x40, 0x09, 0x01, 0x00};
+  stpropnci_process(MSG_DIR_FROM_NFCC, rspB, sizeof(rspB));
+  EXPECT_TRUE(WaitForOutgoingToStackCb());
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_stale + 1);
+}
+
+TEST_F(StpropnciTest, PumpRetransmit_OnAckTimeout_ResendsCommandAndSwallowsDuplicate) {
+  // Send CORE_SET_CONFIG_CMD from stack
+  uint8_t cmd[] = {0x20, 0x02, 0x04, 0x01, 0x02, 0x01, 0x00};
+  stpropnci_process(MSG_DIR_FROM_STACK, cmd, sizeof(cmd));
+
+  // Wait for command to reach toAck queue
+  msg_t* m = nullptr;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr) {
+      m = stpropnci_state.pumpstate.toAck.next;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  ASSERT_NE(m, nullptr);
+
+  // Trigger ACK timeout: expire timestamp and wake pump thread
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  m->ts.tv_sec -= 2;
+  pthread_cond_signal(&stpropnci_state.pumpstate.pump_cnd);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
+  // Wait for pump thread to retransmit command (m->retried becomes true)
+  bool retried = false;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr &&
+        stpropnci_state.pumpstate.toAck.next->retried) {
+      retried = true;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  EXPECT_TRUE(retried);
+
+  // Send 1st response from NFCC -> forwarded to stack
+  g_outgoing_to_stack_called = false;
+  int count_before_first_rsp = g_outgoing_to_stack_count;
+  uint8_t rsp[] = {0x40, 0x02, 0x02, 0x00, 0x00};
+  stpropnci_process(MSG_DIR_FROM_NFCC, rsp, sizeof(rsp));
+  EXPECT_TRUE(WaitForOutgoingToStackCb());
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_first_rsp + 1);
+
+  // Expect duplicate response counter to be 1 in pumpstate
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_count, 1);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_gid, NCI_GID_CORE);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_oid, NCI_MSG_CORE_SET_CONFIG);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
+  // Send 2nd (duplicate) response from NFCC -> swallowed
+  g_outgoing_to_stack_called = false;
+  bool handled = stpropnci_process(MSG_DIR_FROM_NFCC, rsp, sizeof(rsp));
+  EXPECT_TRUE(handled);
+  usleep(10000);
+  EXPECT_FALSE(g_outgoing_to_stack_called);
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_first_rsp + 1);
+
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_count, 0);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+}
+
+TEST_F(StpropnciTest, PumpDoubleTimeout_SetsDuplicateRspStateAndSwallowsLateRsp) {
+  // Send CORE_SET_CONFIG_CMD from stack
+  uint8_t cmd[] = {0x20, 0x02, 0x04, 0x01, 0x02, 0x01, 0x00};
+  stpropnci_process(MSG_DIR_FROM_STACK, cmd, sizeof(cmd));
+
+  // Wait for command to reach toAck queue
+  msg_t* m = nullptr;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr) {
+      m = stpropnci_state.pumpstate.toAck.next;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  ASSERT_NE(m, nullptr);
+
+  // 1st timeout: expire timestamp and wake pump thread
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  m->ts.tv_sec -= 2;
+  pthread_cond_signal(&stpropnci_state.pumpstate.pump_cnd);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
+  // Wait for command to be retried
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next != nullptr &&
+        stpropnci_state.pumpstate.toAck.next->retried) {
+      m = stpropnci_state.pumpstate.toAck.next;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  ASSERT_NE(m, nullptr);
+  EXPECT_TRUE(m->retried);
+
+  // 2nd timeout: expire timestamp again and wake pump thread
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  m->ts.tv_sec -= 2;
+  pthread_cond_signal(&stpropnci_state.pumpstate.pump_cnd);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
+  // Wait for toAck to become empty (command dropped after double timeout)
+  bool toAck_empty = false;
+  for (int i = 0; i < 50; i++) {
+    pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+    if (stpropnci_state.pumpstate.toAck.next == nullptr) {
+      toAck_empty = true;
+      pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+      break;
+    }
+    pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+    usleep(2000);
+  }
+  EXPECT_TRUE(toAck_empty);
+
+  // Verify duplicate response state was recorded in pumpstate
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_count, 1);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_gid, NCI_GID_CORE);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_oid, NCI_MSG_CORE_SET_CONFIG);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
+  // Send late response from NFCC -> swallowed
+  g_outgoing_to_stack_called = false;
+  int count_before_late_rsp = g_outgoing_to_stack_count;
+  uint8_t rsp[] = {0x40, 0x02, 0x02, 0x00, 0x00};
+  bool handled = stpropnci_process(MSG_DIR_FROM_NFCC, rsp, sizeof(rsp));
+  EXPECT_TRUE(handled);
+  usleep(10000);
+  EXPECT_FALSE(g_outgoing_to_stack_called);
+  EXPECT_EQ(g_outgoing_to_stack_count, count_before_late_rsp);
+
+  // Verify dup_rsp_count was decremented
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_count, 0);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+}
+
+TEST_F(StpropnciTest, CoreResetNtf_ResetsDuplicateRspState) {
+  // Set duplicate response count
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  stpropnci_state.pumpstate.dup_rsp_count = 2;
+  stpropnci_state.pumpstate.dup_rsp_gid = NCI_GID_CORE;
+  stpropnci_state.pumpstate.dup_rsp_oid = NCI_MSG_CORE_SET_CONFIG;
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
+  // Send CORE_RESET_NTF from NFCC (valid ST payload)
+  uint8_t ntf[] = {0x60, 0x00, 0x09, 0xA0, 0x01, 0x01, 0x02, 0x01, 0x00, 0x00, 0x00, 0x00};
+  stpropnci_process(MSG_DIR_FROM_NFCC, ntf, sizeof(ntf));
+
+  // Verify duplicate response state was cleared
+  pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  EXPECT_EQ(stpropnci_state.pumpstate.dup_rsp_count, 0);
+  pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
 }
