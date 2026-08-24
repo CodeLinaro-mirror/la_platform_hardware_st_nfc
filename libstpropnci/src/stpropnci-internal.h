@@ -292,6 +292,9 @@ extern struct stpropnci_state {
     watchdog_t toWatch;
     watchdog_t wdPool;
     bool mustExit;
+    uint8_t dup_rsp_gid;
+    uint8_t dup_rsp_oid;
+    int dup_rsp_count;
   } pumpstate;
 
   // Management of the submodules callbacks.

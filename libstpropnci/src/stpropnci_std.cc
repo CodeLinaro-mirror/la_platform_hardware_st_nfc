@@ -920,6 +920,10 @@ static void stpropnci_process_core_reset_ntf(const uint8_t *payload,
     return;
   }
 
+  (void)pthread_mutex_lock(&stpropnci_state.pumpstate.pump_mtx);
+  stpropnci_state.pumpstate.dup_rsp_count = 0;
+  (void)pthread_mutex_unlock(&stpropnci_state.pumpstate.pump_mtx);
+
   switch (trigger) {
     case 0x00:
       // Unrecoverable error -- this may be forged message, ignore it
