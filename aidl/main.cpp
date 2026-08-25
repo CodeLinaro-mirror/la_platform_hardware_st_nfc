@@ -55,11 +55,10 @@ int main() {
       LOG(INFO) << ("ST NFC HAL STReset Done.");
     }
   }
-  if (!ABinderProcess_setThreadPoolMaxThreadCount(4)) {
+  if (!ABinderProcess_setThreadPoolMaxThreadCount(1)) {
     LOG(INFO) << "failed to set thread pool max thread count";
     return 1;
   }
-  ABinderProcess_startThreadPool();
   std::shared_ptr<Nfc> nfc_service = ndk::SharedRefBase::make<Nfc>();
 
   const std::string instance = std::string() + Nfc::descriptor + "/default";
